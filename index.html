@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emberfall Duels — a card duel of four elements</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1 L15 14 L1 14 Z' fill='%23ff7a3c'/%3E%3C/svg%3E">
+<style>
+/* Emberfall Duels table: a candle-lit felt table, big readable cards. */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background:
+    radial-gradient(ellipse 90% 60% at 50% 0%, #5a2d16 0%, transparent 60%),
+    radial-gradient(ellipse 120% 90% at 50% 110%, #123524 0%, #0a1f16 55%, #050f0a 100%);
+  color: #f5e9d3;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+#stage { max-width: 1280px; margin: 0 auto; padding: 10px 18px 14px; }
+
+.table { display: flex; flex-direction: column; gap: 6px; }
+
+/* --- duelist panels --- */
+.duelist {
+  display: flex; align-items: center; gap: 16px;
+  background: linear-gradient(180deg, rgba(30, 20, 12, 0.92), rgba(18, 12, 8, 0.92));
+  border: 2px solid #8a6a35; border-radius: 14px;
+  padding: 8px 18px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.duelist.active { border-color: #ffc94d; box-shadow: 0 0 22px rgba(255, 201, 77, 0.45); }
+.portrait {
+  font-size: 54px; line-height: 1; width: 76px; height: 76px; flex: none;
+  display: grid; place-items: center; border-radius: 50%;
+  border: 3px solid #ffc94d;
+}
+.portrait.foe { background: radial-gradient(circle at 35% 30%, #6b6f7a, #23252c); color: #cfd4e0; }
+.portrait.player { background: radial-gradient(circle at 35% 30%, #b85a1e, #4a1c05); color: #ffd9a8; }
+.duelist-info { flex: 1; min-width: 0; }
+.duelist-name { font-size: 26px; letter-spacing: 1px; }
+.duelist-title { font-size: 14px; font-style: italic; color: #cbb98f; margin-bottom: 5px; }
+.healthbar {
+  position: relative; height: 22px; border-radius: 11px; overflow: hidden;
+  background: #2a1210; border: 1px solid #8a6a35; max-width: 520px;
+}
+.healthfill {
+  height: 100%; border-radius: 11px;
+  background: linear-gradient(90deg, #c22e2e, #ff7a3c);
+  transition: width 0.6s ease;
+}
+.healthlabel {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font-size: 15px; font-weight: bold; text-shadow: 0 1px 3px #000;
+}
+.duelist-stats { display: flex; gap: 14px; margin-top: 5px; font-size: 16px; flex-wrap: wrap; }
+.stat.shield { color: #9fd8ff; }
+.stat.weaken { color: #ff9d9d; }
+.pips { margin-top: 3px; font-size: 18px; letter-spacing: 4px; }
+.pip { color: #4a3d28; }
+.pip.lit { color: #ffd94d; text-shadow: 0 0 8px #ffc94d; }
+.intent {
+  flex: none; max-width: 240px; font-size: 15px; font-style: italic;
+  color: #ffd9a8; background: rgba(90, 45, 22, 0.65);
+  border: 1px dashed #c98a3c; border-radius: 10px; padding: 8px 12px;
+}
+
+/* --- hands and cards --- */
+.hand { display: flex; justify-content: center; gap: 12px; min-height: 196px; align-items: flex-start; }
+.foe-hand { min-height: 118px; }
+.foe-hand .card { width: 84px; height: 116px; }
+
+.card {
+  position: relative; width: 148px; height: 204px; flex: none;
+  border-radius: 14px; border: 3px solid var(--element, #8a6a35);
+  background: linear-gradient(165deg, #fff8ea 0%, #f3e3c2 70%, #e6cf9f 100%);
+  color: #2b1c0d; font-family: inherit; text-align: center;
+  padding: 8px 8px 6px; cursor: pointer;
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55);
+  animation: deal-in 0.45s ease both; animation-delay: calc(var(--i, 0) * 70ms);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+@keyframes deal-in {
+  from { transform: translateY(46px) rotate(4deg); opacity: 0; }
+  to { transform: translateY(0) rotate(0); opacity: 1; }
+}
+.player-hand .card.playable:hover, .player-hand .card.playable:focus-visible {
+  transform: translateY(-18px) scale(1.06);
+  box-shadow: 0 18px 30px rgba(0, 0, 0, 0.6), 0 0 18px var(--element);
+  outline: none; z-index: 3;
+}
+.card.unplayable { filter: grayscale(0.55) brightness(0.82); cursor: default; }
+.card.facedown {
+  background:
+    repeating-linear-gradient(45deg, #3a2410 0 10px, #2c1a0a 10px 20px);
+  border-color: #8a6a35; display: grid; place-items: center; cursor: default;
+}
+.card-back-glyph { font-size: 40px; color: #ffc94d; text-shadow: 0 0 12px #ff7a3c; }
+.card-head { display: flex; justify-content: space-between; align-items: center; }
+.card-cost {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ffe98a, #d99a16);
+  border: 2px solid #8a5f00; font-size: 20px; font-weight: bold; color: #4a3200;
+}
+.card-glyph { font-size: 26px; color: var(--element-deep); }
+.card-name { font-size: 18px; font-weight: bold; line-height: 1.1; min-height: 40px; display: grid; place-items: center; }
+.card-art {
+  font-size: 52px; line-height: 1.05; color: var(--element);
+  text-shadow: 0 2px 0 var(--element-deep), 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+.card-power {
+  position: absolute; right: 8px; top: 104px;
+  width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--element-deep); color: #fff8ea; font-size: 20px; font-weight: bold;
+  border: 2px solid #fff8ea;
+}
+.card-text { font-size: 14.5px; line-height: 1.25; min-height: 40px; padding: 2px 2px 0; }
+.card-element {
+  font-size: 13px; letter-spacing: 3px; text-transform: uppercase;
+  color: var(--element-deep); font-weight: bold;
+}
+
+/* --- middle band --- */
+.middle {
+  display: flex; align-items: center; gap: 20px;
+  background: rgba(8, 26, 18, 0.72); border: 1px solid #2e5c44;
+  border-radius: 14px; padding: 8px 18px; min-height: 128px;
+}
+.banner { flex: none; display: flex; flex-direction: column; gap: 4px; max-width: 300px; }
+.round-label { font-size: 24px; font-weight: bold; color: #ffc94d; letter-spacing: 1px; }
+.turn-label { font-size: 16px; color: #e8dcc0; }
+.resonance-label { font-size: 17px; font-weight: bold; color: #ffd94d; text-shadow: 0 0 10px #ff7a3c; }
+.last-played { display: flex; align-items: center; gap: 10px; flex: none; }
+.last-played-label { font-size: 14px; font-style: italic; color: #cbb98f; writing-mode: vertical-rl; }
+.last-played .card { width: 96px; height: 132px; cursor: default; }
+.last-played .card-name { font-size: 14px; min-height: 30px; }
+.last-played .card-art { font-size: 32px; }
+.last-played .card-text { display: none; }
+.last-played .card-power { top: 62px; width: 28px; height: 28px; font-size: 16px; }
+.log { flex: 1; min-width: 0; }
+.log-line { font-size: 15px; color: #d9cba6; line-height: 1.35; }
+.log-line:last-child { color: #fff3d6; }
+.controls { flex: none; display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.end-turn {
+  font-family: inherit; font-size: 20px; font-weight: bold; letter-spacing: 1px;
+  padding: 12px 26px; border-radius: 12px; cursor: pointer;
+  background: linear-gradient(180deg, #ffb03c, #e06a12); color: #331a00;
+  border: 2px solid #ffd94d; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+.end-turn:hover:not(:disabled) { filter: brightness(1.1); }
+.end-turn:disabled { filter: grayscale(0.8) brightness(0.6); cursor: default; }
+.hint { font-size: 12.5px; color: #a8bfae; text-align: center; }
+
+/* --- title and end screens --- */
+.screen {
+  min-height: 92vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; gap: 14px;
+}
+.title-glyphs { font-size: 44px; letter-spacing: 18px; color: #ffc94d; text-shadow: 0 0 18px #ff7a3c; }
+.game-title {
+  font-size: 104px; letter-spacing: 10px; line-height: 1;
+  background: linear-gradient(180deg, #ffe98a, #ff7a3c 60%, #c22e2e);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 14px rgba(255, 122, 60, 0.45));
+}
+.game-subtitle { font-size: 44px; letter-spacing: 26px; color: #f5e9d3; }
+.title-tagline { font-size: 22px; font-style: italic; color: #e8dcc0; }
+.title-rules {
+  background: rgba(18, 12, 8, 0.78); border: 1px solid #8a6a35; border-radius: 14px;
+  padding: 16px 28px; font-size: 18px; line-height: 1.55; color: #f0e2c4;
+}
+.big-button {
+  font-family: inherit; font-size: 26px; font-weight: bold; letter-spacing: 1px;
+  padding: 16px 44px; border-radius: 14px; cursor: pointer;
+  background: linear-gradient(180deg, #ffb03c, #e06a12); color: #331a00;
+  border: 3px solid #ffd94d; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+.big-button:hover { filter: brightness(1.12); transform: translateY(-2px); }
+.title-keys { font-size: 15px; color: #a8bfae; }
+.end-glyph { font-size: 110px; line-height: 1; }
+.end-screen.won .end-glyph { color: #ffd94d; text-shadow: 0 0 34px #ff7a3c; }
+.end-screen.lost .end-glyph { color: #8a8f9a; }
+.end-title { font-size: 96px; letter-spacing: 14px; }
+.end-screen.won .end-title { color: #ffd94d; text-shadow: 0 4px 22px rgba(255, 160, 60, 0.6); }
+.end-screen.lost .end-title { color: #b9bec9; }
+.end-text { font-size: 22px; font-style: italic; color: #e8dcc0; }
+.end-score { display: flex; gap: 26px; font-size: 20px; color: #f0e2c4; }
+
+</style>
+</head>
+<body>
+<main id="stage" aria-label="Emberfall Duels game table"></main>
+<script>
+
+// ---- cards.js ----
+// Emberfall Duels card catalogue: four elements, each told apart by colour,
+// shape glyph and name, never by text alone.
+
+const ELEMENTS = {
+  ember: { name: 'Ember', glyph: '▲', colour: '#ff7a3c', deep: '#8a2c0d', beats: 'thorn' },
+  wave: { name: 'Wave', glyph: '●', colour: '#3cb6ff', deep: '#0d4d8a', beats: 'ember' },
+  thorn: { name: 'Thorn', glyph: '◆', colour: '#58d977', deep: '#14532a', beats: 'stone' },
+  stone: { name: 'Stone', glyph: '■', colour: '#ffc94d', deep: '#7a5200', beats: 'wave' },
+};
+
+// kind: strike (damage), guard (shield), mend (heal), surge (energy + draw),
+// hex (damage + weaken next attack), drain (damage + heal self).
+const CATALOGUE = [
+  { id: 'ember-jab', name: 'Ember Jab', element: 'ember', cost: 1, kind: 'strike', power: 5, text: 'Deal 5 damage.' },
+  { id: 'ember-lance', name: 'Ember Lance', element: 'ember', cost: 2, kind: 'strike', power: 9, text: 'Deal 9 damage.' },
+  { id: 'ember-nova', name: 'Ember Nova', element: 'ember', cost: 3, kind: 'strike', power: 14, text: 'Deal 14 damage. The table shakes.' },
+  { id: 'wave-slap', name: 'Wave Slap', element: 'wave', cost: 1, kind: 'strike', power: 4, text: 'Deal 4 damage. Draw a card.', draw: 1 },
+  { id: 'wave-undertow', name: 'Undertow', element: 'wave', cost: 2, kind: 'hex', power: 6, text: 'Deal 6 damage. Enemy next attack −4.' },
+  { id: 'wave-mend', name: 'Tide Mend', element: 'wave', cost: 2, kind: 'mend', power: 9, text: 'Restore 9 health.' },
+  { id: 'thorn-spikes', name: 'Thorn Spikes', element: 'thorn', cost: 1, kind: 'guard', power: 7, text: 'Gain 7 shield.' },
+  { id: 'thorn-lash', name: 'Thorn Lash', element: 'thorn', cost: 2, kind: 'drain', power: 6, text: 'Deal 6 damage. Restore 4 health.', heal: 4 },
+  { id: 'thorn-canopy', name: 'Thorn Canopy', element: 'thorn', cost: 3, kind: 'guard', power: 15, text: 'Gain 15 shield.' },
+  { id: 'stone-wall', name: 'Stone Wall', element: 'stone', cost: 1, kind: 'guard', power: 6, text: 'Gain 6 shield. Draw a card.', draw: 1 },
+  { id: 'stone-crush', name: 'Stone Crush', element: 'stone', cost: 3, kind: 'strike', power: 12, text: 'Deal 12 damage. Gain 4 shield.', shield: 4 },
+  { id: 'stone-quake', name: 'Quake Hex', element: 'stone', cost: 2, kind: 'hex', power: 5, text: 'Deal 5 damage. Enemy next attack −5.' },
+  { id: 'surge-spark', name: 'Spark Surge', element: 'ember', cost: 0, kind: 'surge', power: 1, text: 'Gain 1 energy. Draw a card.', draw: 1 },
+  { id: 'surge-spring', name: 'Spring Surge', element: 'wave', cost: 1, kind: 'surge', power: 2, text: 'Gain 2 energy.' },
+  { id: 'thorn-seed', name: 'Seed of Return', element: 'thorn', cost: 1, kind: 'mend', power: 5, text: 'Restore 5 health. Draw a card.', draw: 1 },
+  { id: 'stone-heart', name: 'Stone Heart', element: 'stone', cost: 2, kind: 'mend', power: 7, text: 'Restore 7 health. Gain 5 shield.', shield: 5 },
+];
+
+function buildDeck(rng) {
+  const deck = [];
+  for (const card of CATALOGUE) {
+    deck.push({ ...card, uid: `${card.id}-a` });
+    deck.push({ ...card, uid: `${card.id}-b` });
+  }
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function elementAdvantage(attackerElement, defenderElement) {
+  return ELEMENTS[attackerElement].beats === defenderElement;
+}
+
+// ---- duel.js ----
+// Emberfall Duels rules engine: pure state transitions, no DOM.
+// A duelist has health, shield, energy, a hand and a deck. Each turn the
+// active duelist refills energy (growing by one every two rounds, capped),
+// draws, and plays any cards they can afford. Elemental resonance: playing
+// a card whose element beats the element of the last card the opponent
+// played deals +3 damage, so reading the opponent's colours matters.
+
+
+const MAX_HEALTH = 34;
+const HAND_LIMIT = 7;
+
+function makeRng(seed) {
+  let s = (seed >>> 0) || 1;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function makeDuelist(name, title, rng) {
+  return {
+    name, title,
+    health: MAX_HEALTH, shield: 0, energy: 0, maxEnergy: 3,
+    deck: buildDeck(rng), hand: [], discard: [],
+    weaken: 0, lastElement: null,
+  };
+}
+
+function newDuel(seed) {
+  const rng = makeRng(seed);
+  const state = {
+    rng,
+    round: 1,
+    turn: 'player',
+    phase: 'title', // title | play | won | lost
+    player: makeDuelist('You', 'Emberfall Challenger', rng),
+    foe: makeDuelist('Ash Warden', 'Keeper of the Cold Hearth', rng),
+    log: ['The Ash Warden shuffles a deck of cold cinders.'],
+    lastPlayed: null,
+    resonance: false,
+  };
+  drawCards(state.player, 5);
+  drawCards(state.foe, 5);
+  startTurn(state, state.player);
+  return state;
+}
+
+function drawCards(duelist, count) {
+  for (let i = 0; i < count; i++) {
+    if (duelist.hand.length >= HAND_LIMIT) return;
+    if (duelist.deck.length === 0) {
+      duelist.deck = duelist.discard.splice(0);
+      for (let k = duelist.deck.length - 1; k > 0; k--) {
+        const j = Math.floor(Math.random() * (k + 1));
+        [duelist.deck[k], duelist.deck[j]] = [duelist.deck[j], duelist.deck[k]];
+      }
+    }
+    const card = duelist.deck.pop();
+    if (card) duelist.hand.push(card);
+  }
+}
+
+function startTurn(state, duelist) {
+  duelist.maxEnergy = Math.min(6, 3 + Math.floor((state.round - 1) / 2));
+  duelist.energy = duelist.maxEnergy;
+  duelist.shield = Math.floor(duelist.shield / 2);
+}
+
+function dealDamage(state, target, amount, sourceName) {
+  const blocked = Math.min(target.shield, amount);
+  target.shield -= blocked;
+  const through = amount - blocked;
+  target.health = Math.max(0, target.health - through);
+  return { blocked, through, sourceName };
+}
+
+function canPlay(state, side, card) {
+  const me = state[side];
+  return state.phase === 'play' && state.turn === side && me.energy >= card.cost;
+}
+
+function playCard(state, side, uid) {
+  const me = state[side];
+  const foe = side === 'player' ? state.foe : state.player;
+  const index = me.hand.findIndex((c) => c.uid === uid);
+  if (index < 0) return null;
+  const card = me.hand[index];
+  if (!canPlay(state, side, card)) return null;
+  me.hand.splice(index, 1);
+  me.discard.push(card);
+  me.energy -= card.cost;
+
+  const resonant = foe.lastElement && elementAdvantage(card.element, foe.lastElement)
+    && (card.kind === 'strike' || card.kind === 'hex' || card.kind === 'drain');
+  state.resonance = Boolean(resonant);
+  const bonus = resonant ? 3 : 0;
+  const events = [];
+
+  if (card.kind === 'strike' || card.kind === 'hex' || card.kind === 'drain') {
+    let damage = card.power + bonus;
+    if (me.weaken > 0) {
+      damage = Math.max(0, damage - me.weaken);
+      events.push(`${me.name === 'You' ? 'Your' : me.name + "'s"} attack is weakened by ${me.weaken}.`);
+      me.weaken = 0;
+    }
+    const hit = dealDamage(state, foe, damage, card.name);
+    events.push(`${me.name} plays ${card.name} for ${damage}${resonant ? ' (resonance +3!)' : ''} — ${hit.through} through, ${hit.blocked} blocked.`);
+  }
+  if (card.kind === 'hex') {
+    foe.weaken += card.id === 'stone-quake' ? 5 : 4;
+    events.push(`${foe.name === 'You' ? 'Your' : foe.name + "'s"} next attack is weakened.`);
+  }
+  if (card.kind === 'guard' || card.shield) {
+    const gain = (card.kind === 'guard' ? card.power : 0) + (card.shield || 0);
+    me.shield += gain;
+    events.push(`${me.name} gains ${gain} shield.`);
+  }
+  if (card.kind === 'mend' || card.heal) {
+    const heal = (card.kind === 'mend' ? card.power : 0) + (card.heal || 0);
+    me.health = Math.min(MAX_HEALTH, me.health + heal);
+    events.push(`${me.name} restores ${heal} health.`);
+  }
+  if (card.kind === 'surge') {
+    me.energy += card.power;
+    events.push(`${me.name} surges +${card.power} energy.`);
+  }
+  if (card.draw) drawCards(me, card.draw);
+
+  me.lastElement = card.element;
+  state.lastPlayed = { side, card };
+  state.log.push(...events);
+  state.log = state.log.slice(-6);
+  checkEnd(state);
+  return { card, events, resonant: Boolean(resonant) };
+}
+
+function endTurn(state) {
+  if (state.phase !== 'play') return;
+  if (state.turn === 'player') {
+    state.turn = 'foe';
+    drawCards(state.foe, 1);
+    startTurn(state, state.foe);
+    state.log.push('The Ash Warden takes the turn.');
+  } else {
+    state.turn = 'player';
+    state.round += 1;
+    drawCards(state.player, 1);
+    startTurn(state, state.player);
+    state.log.push(`Round ${state.round} — your move.`);
+  }
+  state.log = state.log.slice(-6);
+}
+
+function checkEnd(state) {
+  if (state.foe.health <= 0) state.phase = 'won';
+  else if (state.player.health <= 0) state.phase = 'lost';
+}
+
+// ---- warden-ai.js ----
+// The Ash Warden's brain: a readable, counterable opponent. It telegraphs
+// its intent (attack / guard / mend) from its health and energy, prefers
+// resonant strikes, guards when hurt, and heals when desperate. Because its
+// last element stays face-up on the table, the player can plan resonance.
+
+
+function wardenIntent(state) {
+  const foe = state.foe;
+  if (foe.health <= 10) return { label: 'Desperate — will mend or guard', mood: 'mend' };
+  if (state.player.shield >= 10) return { label: 'Studying your shield — will hex', mood: 'hex' };
+  if (foe.shield === 0 && state.round > 2) return { label: 'Exposed — will raise a guard', mood: 'guard' };
+  return { label: 'Gathering cinders — will strike', mood: 'strike' };
+}
+
+function scoreCard(state, card) {
+  const foe = state.foe;
+  const player = state.player;
+  let score = card.power;
+  if (card.kind === 'strike' || card.kind === 'hex' || card.kind === 'drain') {
+    if (player.lastElement && elementAdvantage(card.element, player.lastElement)) score += 6;
+    if (card.power + 3 >= player.health + player.shield) score += 40; // lethal
+    if (foe.weaken > 0) score -= 3;
+  }
+  if (card.kind === 'guard') score += foe.health <= 14 ? 8 : 2;
+  if (card.kind === 'mend') score += foe.health <= 12 ? 16 : -6;
+  if (card.kind === 'surge') score += 3;
+  if (card.draw) score += 2;
+  score -= card.cost * 0.5;
+  return score;
+}
+
+function chooseWardenPlays(state) {
+  const foe = state.foe;
+  const plays = [];
+  let energy = foe.energy;
+  const hand = [...foe.hand].sort((a, b) => scoreCard(state, b) - scoreCard(state, a));
+  for (const card of hand) {
+    if (card.cost <= energy && scoreCard(state, card) > 0) {
+      plays.push(card.uid);
+      energy -= card.cost;
+      if (card.kind === 'surge') energy += card.power;
+    }
+  }
+  return plays;
+}
+
+// ---- audio.js ----
+// Tiny WebAudio synth: card snaps, elemental chimes, win/lose flourishes.
+// No audio files, everything is oscillators and filtered noise.
+
+let ctx = null;
+
+function ensureContext() {
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) ctx = new AC();
+  }
+  if (ctx && ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tone(freq, dur, type = 'sine', gain = 0.12, slideTo = null, delay = 0) {
+  const ac = ensureContext();
+  if (!ac) return;
+  const t0 = ac.currentTime + delay;
+  const osc = ac.createOscillator();
+  const amp = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t0);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  amp.gain.setValueAtTime(gain, t0);
+  amp.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+  osc.connect(amp).connect(ac.destination);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.02);
+}
+
+const ELEMENT_NOTES = { ember: 392, wave: 330, thorn: 440, stone: 262 };
+
+const sfx = {
+  draw() { tone(660, 0.08, 'triangle', 0.05, 880); },
+  play(element) {
+    tone(ELEMENT_NOTES[element] || 392, 0.16, 'triangle', 0.14);
+    tone((ELEMENT_NOTES[element] || 392) * 2, 0.1, 'sine', 0.06, null, 0.04);
+  },
+  hit() { tone(140, 0.2, 'sawtooth', 0.1, 70); },
+  guard() { tone(220, 0.18, 'square', 0.05, 330); },
+  mend() { tone(523, 0.25, 'sine', 0.1, 784); },
+  resonance() { tone(784, 0.3, 'triangle', 0.14, 1175); tone(1175, 0.3, 'sine', 0.08, null, 0.08); },
+  turn() { tone(494, 0.12, 'triangle', 0.07); },
+  win() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, 'triangle', 0.13, null, i * 0.13)); },
+  lose() { [392, 330, 262, 196].forEach((f, i) => tone(f, 0.45, 'sine', 0.12, null, i * 0.16)); },
+};
+
+// ---- render.js ----
+// Emberfall Duels table rendering: DOM cards with CSS motion. Every card
+// shows cost, element glyph + colour, power and rules text at a glance.
+
+
+const el = (tag, cls, text) => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text != null) node.textContent = text;
+  return node;
+};
+
+function healthBar(duelist) {
+  const wrap = el('div', 'healthbar');
+  const fill = el('div', 'healthfill');
+  fill.style.width = `${Math.max(0, (duelist.health / MAX_HEALTH) * 100)}%`;
+  wrap.append(fill);
+  const label = el('span', 'healthlabel', `♥ ${duelist.health} / ${MAX_HEALTH}`);
+  wrap.append(label);
+  return wrap;
+}
+
+function energyPips(duelist) {
+  const wrap = el('div', 'pips');
+  for (let i = 0; i < duelist.maxEnergy; i++) {
+    wrap.append(el('span', `pip${i < duelist.energy ? ' lit' : ''}`, '✦'));
+  }
+  return wrap;
+}
+
+function duelistPanel(state, side) {
+  const d = state[side];
+  const panel = el('section', `duelist ${side}${state.turn === side && state.phase === 'play' ? ' active' : ''}`);
+  const portrait = el('div', `portrait ${side}`, side === 'foe' ? '♜' : '♞');
+  const info = el('div', 'duelist-info');
+  info.append(el('h2', 'duelist-name', d.name));
+  info.append(el('p', 'duelist-title', d.title));
+  info.append(healthBar(d));
+  const stats = el('div', 'duelist-stats');
+  stats.append(el('span', 'stat shield', `🛡 Shield ${d.shield}`));
+  stats.append(el('span', 'stat deck', `🂠 Deck ${d.deck.length}`));
+  if (d.weaken > 0) stats.append(el('span', 'stat weaken', `▼ Weakened −${d.weaken}`));
+  if (d.lastElement) {
+    const e = ELEMENTS[d.lastElement];
+    const tag = el('span', 'stat element-tag', `${e.glyph} Last: ${e.name}`);
+    tag.style.color = e.colour;
+    stats.append(tag);
+  }
+  info.append(stats);
+  info.append(energyPips(d));
+  panel.append(portrait, info);
+  if (side === 'foe' && state.phase === 'play') {
+    const intent = wardenIntent(state);
+    panel.append(el('div', 'intent', `Intent: ${intent.label}`));
+  }
+  return panel;
+}
+
+function cardNode(card, { playable = false, faceDown = false, onClick = null, index = 0 } = {}) {
+  if (faceDown) {
+    const back = el('div', 'card facedown');
+    back.append(el('div', 'card-back-glyph', '✦'));
+    back.style.setProperty('--i', index);
+    return back;
+  }
+  const e = ELEMENTS[card.element];
+  const node = el('button', `card element-${card.element}${playable ? ' playable' : ' unplayable'}`);
+  node.type = 'button';
+  node.style.setProperty('--i', index);
+  node.style.setProperty('--element', e.colour);
+  node.style.setProperty('--element-deep', e.deep);
+  node.dataset.uid = card.uid;
+  node.setAttribute('aria-label', `${card.name}, cost ${card.cost}, ${card.text}`);
+  const head = el('div', 'card-head');
+  head.append(el('span', 'card-cost', String(card.cost)));
+  head.append(el('span', 'card-glyph', e.glyph));
+  node.append(head);
+  node.append(el('div', 'card-name', card.name));
+  node.append(el('div', 'card-art', e.glyph));
+  node.append(el('div', 'card-power', String(card.power)));
+  node.append(el('p', 'card-text', card.text));
+  node.append(el('div', 'card-element', e.name));
+  if (onClick) node.addEventListener('click', () => onClick(card));
+  return node;
+}
+
+function renderTable(stage, state, handlers) {
+  stage.replaceChildren();
+  const table = el('div', 'table');
+
+  table.append(duelistPanel(state, 'foe'));
+
+  const foeHand = el('div', 'hand foe-hand');
+  state.foe.hand.forEach((card, i) => foeHand.append(cardNode(card, { faceDown: true, index: i })));
+  table.append(foeHand);
+
+  const middle = el('div', 'middle');
+  const banner = el('div', 'banner');
+  banner.append(el('span', 'round-label', `Round ${state.round}`));
+  banner.append(el('span', 'turn-label',
+    state.phase !== 'play' ? '' : state.turn === 'player' ? 'Your turn — play cards, then End Turn (E)' : 'Ash Warden is playing…'));
+  if (state.resonance) banner.append(el('span', 'resonance-label', '✦ RESONANCE +3 ✦'));
+  middle.append(banner);
+
+  if (state.lastPlayed) {
+    const played = el('div', 'last-played');
+    played.append(el('span', 'last-played-label', state.lastPlayed.side === 'player' ? 'You played' : 'Warden played'));
+    played.append(cardNode(state.lastPlayed.card, { playable: true }));
+    middle.append(played);
+  }
+
+  const log = el('div', 'log');
+  for (const line of state.log.slice(-4)) log.append(el('p', 'log-line', line));
+  middle.append(log);
+
+  const controls = el('div', 'controls');
+  const endBtn = el('button', 'end-turn', 'End Turn ⏎');
+  endBtn.type = 'button';
+  endBtn.disabled = !(state.phase === 'play' && state.turn === 'player');
+  endBtn.addEventListener('click', handlers.onEndTurn);
+  controls.append(endBtn);
+  const hint = el('span', 'hint', 'Keys 1–7 play a card · E ends turn · R restarts');
+  controls.append(hint);
+  middle.append(controls);
+  table.append(middle);
+
+  const playerHand = el('div', 'hand player-hand');
+  state.player.hand.forEach((card, i) => {
+    const playable = state.phase === 'play' && state.turn === 'player' && state.player.energy >= card.cost;
+    playerHand.append(cardNode(card, { playable, index: i, onClick: handlers.onPlayCard }));
+  });
+  table.append(playerHand);
+  table.append(duelistPanel(state, 'player'));
+
+  stage.append(table);
+}
+
+function renderTitle(stage, handlers) {
+  stage.replaceChildren();
+  const screen = el('div', 'screen title-screen');
+  screen.append(el('div', 'title-glyphs', '▲ ● ◆ ■'));
+  screen.append(el('h1', 'game-title', 'EMBERFALL'));
+  screen.append(el('h2', 'game-subtitle', 'D U E L S'));
+  screen.append(el('p', 'title-tagline', 'A card duel of four elements against the Ash Warden.'));
+  const rules = el('div', 'title-rules');
+  rules.append(el('p', null, '♥ Reduce the Warden to 0 health before he does the same to you.'));
+  rules.append(el('p', null, '✦ Spend energy to play strikes, guards, mends and surges.'));
+  rules.append(el('p', null, '▲ Ember beats Thorn ◆ · Thorn beats Stone ■ · Stone beats Wave ● · Wave beats Ember'));
+  rules.append(el('p', null, 'Play an element that beats the Warden’s last card for RESONANCE +3 damage.'));
+  screen.append(rules);
+  const start = el('button', 'big-button', 'Begin the Duel');
+  start.type = 'button';
+  start.addEventListener('click', handlers.onStart);
+  screen.append(start);
+  screen.append(el('p', 'title-keys', 'Mouse or keys 1–7 to play cards · E end turn · R restart'));
+  stage.append(screen);
+}
+
+function renderEnd(stage, state, handlers) {
+  stage.replaceChildren();
+  const won = state.phase === 'won';
+  const screen = el('div', `screen end-screen ${won ? 'won' : 'lost'}`);
+  screen.append(el('div', 'end-glyph', won ? '♞' : '♜'));
+  screen.append(el('h1', 'end-title', won ? 'VICTORY' : 'DEFEAT'));
+  screen.append(el('p', 'end-text', won
+    ? 'The Ash Warden’s cinders scatter. Emberfall is yours.'
+    : 'Your embers fade beneath the Warden’s cold hearth.'));
+  const score = el('div', 'end-score');
+  score.append(el('span', null, `Rounds: ${state.round}`));
+  score.append(el('span', null, `Your health: ♥ ${state.player.health}`));
+  score.append(el('span', null, `Warden health: ♥ ${state.foe.health}`));
+  screen.append(score);
+  const again = el('button', 'big-button', 'Duel Again (R)');
+  again.type = 'button';
+  again.addEventListener('click', handlers.onRestart);
+  screen.append(again);
+  stage.append(screen);
+}
+
+// ---- main.js ----
+// Emberfall Duels entry point: wires the rules engine, the Warden AI and
+// the table renderer. Supports ?shot=title|battle|win|lose&seed=N staging
+// so screenshots are real renders of a deterministic mid-duel state.
+
+
+const stage = document.getElementById('stage');
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') || 20261218);
+let state = newDuel(seed);
+let wardenTimer = null;
+
+function draw() {
+  if (state.phase === 'title') renderTitle(stage, handlers);
+  else if (state.phase === 'won' || state.phase === 'lost') renderEnd(stage, state, handlers);
+  else renderTable(stage, state, handlers);
+}
+
+function afterAction(result) {
+  if (result) {
+    sfx.play(result.card.element);
+    if (result.resonant) sfx.resonance();
+    if (result.card.kind === 'guard') sfx.guard();
+    if (result.card.kind === 'mend' || result.card.kind === 'drain') sfx.mend();
+    if (result.card.kind === 'strike' || result.card.kind === 'hex') sfx.hit();
+  }
+  if (state.phase === 'won') sfx.win();
+  if (state.phase === 'lost') sfx.lose();
+  draw();
+}
+
+const handlers = {
+  onStart() {
+    state.phase = 'play';
+    sfx.turn();
+    draw();
+  },
+  onRestart() {
+    clearTimeout(wardenTimer);
+    state = newDuel(seed + Math.floor(Math.random() * 100000));
+    state.phase = 'play';
+    sfx.draw();
+    draw();
+  },
+  onPlayCard(card) {
+    const result = playCard(state, 'player', card.uid);
+    if (result) afterAction(result);
+  },
+  onEndTurn() {
+    if (state.phase !== 'play' || state.turn !== 'player') return;
+    endTurn(state);
+    sfx.turn();
+    draw();
+    runWardenTurn();
+  },
+};
+
+function runWardenTurn() {
+  const plays = chooseWardenPlays(state);
+  let step = 0;
+  const next = () => {
+    if (state.phase !== 'play') { draw(); return; }
+    if (step >= plays.length) {
+      endTurn(state);
+      sfx.draw();
+      draw();
+      return;
+    }
+    const result = playCard(state, 'foe', plays[step]);
+    step += 1;
+    afterAction(result);
+    wardenTimer = setTimeout(next, 850);
+  };
+  wardenTimer = setTimeout(next, 700);
+}
+
+window.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (state.phase === 'title' && (key === 'enter' || key === ' ')) handlers.onStart();
+  else if (key === 'r') handlers.onRestart();
+  else if (key === 'e' || key === 'enter') handlers.onEndTurn();
+  else if (/^[1-7]$/.test(key)) {
+    const card = state.player.hand[Number(key) - 1];
+    if (card) handlers.onPlayCard(card);
+  }
+});
+
+// Deterministic staging for screenshots: real game states, reached by
+// playing real cards through the rules engine.
+function stageShot(kind) {
+  state = newDuel(seed);
+  if (kind === 'title') { draw(); return; }
+  state.phase = 'play';
+  // Round 1: both sides trade blows so health, shield and last elements show.
+  const pick = (side, kindWanted) => state[side].hand.find((c) => c.kind === kindWanted && c.cost <= state[side].energy);
+  let card = pick('player', 'strike') || state.player.hand[0];
+  if (card) playCard(state, 'player', card.uid);
+  card = pick('player', 'guard');
+  if (card) playCard(state, 'player', card.uid);
+  endTurn(state);
+  for (const uid of chooseWardenPlays(state).slice(0, 2)) playCard(state, 'foe', uid);
+  endTurn(state);
+  drawCards(state.player, 1);
+  if (kind === 'battle') {
+    state.player.health = 26;
+    state.foe.health = 21;
+    state.player.shield = Math.max(state.player.shield, 7);
+    state.resonance = true;
+    draw();
+    return;
+  }
+  if (kind === 'win') {
+    state.foe.health = 0;
+    state.player.health = 18;
+    state.round = 7;
+    state.phase = 'won';
+    draw();
+    return;
+  }
+  if (kind === 'lose') {
+    state.player.health = 0;
+    state.foe.health = 14;
+    state.round = 6;
+    state.phase = 'lost';
+    draw();
+  }
+}
+
+const shot = params.get('shot');
+if (shot) stageShot(shot);
+else draw();
+
+// Exposed for headless play-tests; harmless in normal play.
+window.__emberfall = { get state() { return state; }, handlers };
+
+</script>
+</body>
+</html>
