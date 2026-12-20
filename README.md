@@ -1,5 +1,7 @@
 # Emberfall Duels
 
+▶ **Play online:** https://lordsutan.github.io/emberfall-duels/
+
 A card duel of four elements, played against the Ash Warden AI. Built as a
 single-page browser game with no dependencies and no network requests: every
 card, rule, animation and sound is generated in code.
